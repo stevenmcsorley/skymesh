@@ -1166,6 +1166,34 @@ h2 {
   letter-spacing: 0.04em;
 }
 
+.context-snapshot {
+  margin-bottom: 10px;
+  padding: 8px 9px;
+  border: 1px solid rgba(101, 173, 204, 0.24);
+  border-radius: 10px;
+  background: rgba(10, 34, 49, 0.4);
+}
+
+.context-snapshot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #9dc4db;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.context-snapshot-row + .context-snapshot-row {
+  margin-top: 4px;
+}
+
+.context-snapshot-row strong {
+  color: #d7f4ff;
+}
+
 .accordion {
   border: 1px solid rgba(93, 168, 199, 0.16);
   border-radius: 12px;

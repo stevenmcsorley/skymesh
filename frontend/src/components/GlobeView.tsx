@@ -38,6 +38,8 @@ interface GlobeProps {
   showLabels: boolean;
   showAircraftTracks: boolean;
   showSatelliteOrbits: boolean;
+  showSatelliteCoverage: boolean;
+  showSatelliteCoverageBeams: boolean;
   showAirspaceLayer: boolean;
   showWeatherLayer: boolean;
   showRfHeatmap: boolean;
@@ -48,6 +50,8 @@ interface GlobeProps {
   satelliteDensity: number;
   aircraftDensity: number;
   shipDensity: number;
+  satelliteCoverageDensity: number;
+  satelliteCoverageScale: number;
   trafficDensity: number;
   disasterEvents: DisasterEvent[];
   gnssSnapshot: GnssInterferenceSnapshot;
@@ -117,7 +121,7 @@ type TrafficParticle = {
   trailPath: GooglePosition[];
 };
 
-type OverlayGroup = "airspace" | "rf" | "disaster" | "camera" | "correlation" | "traffic";
+type OverlayGroup = "airspace" | "rf" | "disaster" | "camera" | "correlation" | "traffic" | "satCoverage";
 type GlyphSpec = { text?: string; src?: string };
 
 type FirZone = {
@@ -139,6 +143,8 @@ const MAX_AIRCRAFT_TRAIL_POINTS = 28;
 const MIN_TRAIL_STEP_METERS = 1_200;
 const ORBIT_SAMPLE_POINTS = 220;
 const SCENE_UPDATE_MS = 45;
+const SATELLITE_COVERAGE_REFRESH_MS = 2400;
+const MAX_SATELLITE_COVERAGE_FOOTPRINTS = 96;
 const TRAFFIC_REFRESH_MS = 150_000;
 const TRAFFIC_MAX_ROADS = 420;
 const TRAFFIC_MAX_PARTICLES = 2600;
@@ -761,6 +767,38 @@ function objectTilt(obj: TelemetryObject): number {
   return 58;
 }
 
+function numericMetaValue(obj: TelemetryObject, key: string): number | null {
+  const raw = obj.meta[key];
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+function satelliteCoverageRadiusKm(obj: TelemetryObject, scale: number): number {
+  const explicitRadius = numericMetaValue(obj, "coverage_km")
+    ?? numericMetaValue(obj, "coverage_radius_km");
+  if (explicitRadius && explicitRadius > 0) {
+    return clamp(explicitRadius * scale, 80, 3600);
+  }
+
+  const swath = numericMetaValue(obj, "swath_km");
+  if (swath && swath > 0) {
+    return clamp((swath * 0.5) * scale, 80, 2600);
+  }
+
+  const altitudeKm = Math.max(10, obj.altitude / 1000);
+  const earthKm = 6371;
+  const horizonKm = earthKm * Math.acos(earthKm / (earthKm + altitudeKm));
+  return clamp((horizonKm * 0.45) * scale, 120, 3200);
+}
+
 function areaCamera(range: number, lat: number, lon: number) {
   return {
     center: { lat, lng: lon, altitude: 0 },
@@ -818,6 +856,8 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     showLabels,
     showAircraftTracks,
     showSatelliteOrbits,
+    showSatelliteCoverage,
+    showSatelliteCoverageBeams,
     showAirspaceLayer,
     showWeatherLayer,
     showRfHeatmap,
@@ -828,6 +868,8 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     satelliteDensity,
     aircraftDensity,
     shipDensity,
+    satelliteCoverageDensity,
+    satelliteCoverageScale,
     trafficDensity,
     disasterEvents,
     gnssSnapshot,
@@ -852,6 +894,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     camera: [],
     correlation: [],
     traffic: [],
+    satCoverage: [],
   });
   const selectedOrbitRef = useRef<any | null>(null);
   const trackedKeyRef = useRef<string | null>(trackedKey);
@@ -869,6 +912,8 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
   const showLabelsRef = useRef(showLabels);
   const showAircraftTracksRef = useRef(showAircraftTracks);
   const showSatelliteOrbitsRef = useRef(showSatelliteOrbits);
+  const showSatelliteCoverageRef = useRef(showSatelliteCoverage);
+  const showSatelliteCoverageBeamsRef = useRef(showSatelliteCoverageBeams);
   const showAirspaceRef = useRef(showAirspaceLayer);
   const showWeatherRef = useRef(showWeatherLayer);
   const showRfRef = useRef(showRfHeatmap);
@@ -879,6 +924,8 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
   const satelliteDensityRef = useRef(clamp(satelliteDensity, 0.08, 1));
   const aircraftDensityRef = useRef(clamp(aircraftDensity, 0.08, 1));
   const shipDensityRef = useRef(clamp(shipDensity, 0.08, 1));
+  const satelliteCoverageDensityRef = useRef(clamp(satelliteCoverageDensity, 0.3, 2.2));
+  const satelliteCoverageScaleRef = useRef(clamp(satelliteCoverageScale, 0.5, 1.8));
   const trafficDensityRef = useRef(clamp(trafficDensity, 0.2, 2.6));
   const disasterEventsRef = useRef(disasterEvents);
   const gnssSnapshotRef = useRef(gnssSnapshot);
@@ -890,6 +937,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
   const trafficFetchSeqRef = useRef(0);
   const trafficFetchAbortRef = useRef<AbortController | null>(null);
   const trafficRoadCacheRef = useRef<Map<string, { timestampMs: number; roads: TrafficRoad[] }>>(new Map());
+  const lastCoverageRefreshRef = useRef(0);
 
   const onSelectRef = useRef(onSelect);
   const onDisasterSelectRef = useRef(onDisasterSelect);
@@ -1030,6 +1078,9 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
         telemetryMarkersRef.current.delete(key);
       }
     }
+    if (showSatelliteCoverageRef.current) {
+      rebuildSatelliteCoverageLayer();
+    }
   }
 
   function updateTrail(record: MarkerRecord, nextPosition: GooglePosition) {
@@ -1104,6 +1155,137 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     selectedOrbitRef.current.path = coordinates;
     selectedOrbitRef.current.strokeColor = markerColor(record.telemetry);
     selectedOrbitRef.current.style.display = "";
+  }
+
+  function rebuildSatelliteCoverageLayer() {
+    clearOverlayGroup("satCoverage");
+    if (!showSatelliteCoverageRef.current || !layerVisibilityRef.current.satellite || !libsRef.current?.maps3d || !mapRef.current) {
+      return;
+    }
+
+    const nowSec = Date.now() / 1000;
+    const mapCenter = mapRef.current?.center ?? null;
+    const centerLat = typeof mapCenter?.lat === "number" ? mapCenter.lat : 0;
+    const centerLon = typeof mapCenter?.lng === "number" ? mapCenter.lng : 0;
+    const range = Number(mapRef.current?.range ?? 900_000);
+    const cameraAreaRadiusKm = clamp(range / 2300, 60, 4200);
+    const includeGlobal = range >= 7_000_000;
+
+    const localCandidates: Array<{
+      record: MarkerRecord;
+      projected: GooglePosition;
+      radiusKm: number;
+      score: number;
+      isFocused: boolean;
+    }> = [];
+    const globalCandidates: Array<{
+      record: MarkerRecord;
+      projected: GooglePosition;
+      radiusKm: number;
+      score: number;
+      isFocused: boolean;
+    }> = [];
+    for (const record of telemetryMarkersRef.current.values()) {
+      if (record.telemetry.type !== "satellite" || record.marker.style.display === "none") {
+        continue;
+      }
+      const isFocused = record.key === selectedKeyRef.current || record.key === trackedKeyRef.current;
+      const projected = predictedTelemetry(record.telemetry, nowSec);
+      const radiusKm = satelliteCoverageRadiusKm(record.telemetry, satelliteCoverageScaleRef.current);
+      const distanceKm = haversineKm(centerLat, centerLon, projected.lat, projected.lng);
+      const intersectsCamera = distanceKm <= (cameraAreaRadiusKm + radiusKm);
+      const score = isFocused ? -10_000 : distanceKm - (radiusKm * 0.35);
+      const candidate = { record, projected, radiusKm, score, isFocused };
+      if (intersectsCamera || isFocused) {
+        localCandidates.push(candidate);
+      } else {
+        globalCandidates.push(candidate);
+      }
+    }
+
+    localCandidates.sort((a, b) => a.score - b.score);
+    globalCandidates.sort((a, b) => a.score - b.score);
+
+    const maxFootprints = Math.round(
+      clamp(
+        (16 + (satelliteDensityRef.current * 72)) * satelliteCoverageDensityRef.current,
+        10,
+        MAX_SATELLITE_COVERAGE_FOOTPRINTS
+      )
+    );
+
+    const candidates = [...localCandidates];
+    if (candidates.length < maxFootprints && globalCandidates.length > 0) {
+      const additional = includeGlobal
+        ? maxFootprints - candidates.length
+        : Math.max(8, Math.round(16 * satelliteCoverageDensityRef.current));
+      candidates.push(...globalCandidates.slice(0, Math.min(additional, maxFootprints - candidates.length)));
+    }
+
+    let drawn = 0;
+    let beamsDrawn = 0;
+    const beamCap = Math.round(clamp(18 * satelliteCoverageDensityRef.current, 8, 36));
+    for (const candidate of candidates) {
+      if (drawn >= maxFootprints) {
+        break;
+      }
+      const { record, isFocused, projected, radiusKm } = candidate;
+      const satellitePoint = {
+        lat: projected.lat,
+        lng: projected.lng,
+        altitude: Math.max(500, record.telemetry.altitude),
+      };
+      const ringPath = circleCoordinates(projected.lat, projected.lng, radiusKm, isFocused ? 44 : 26);
+      const footprint = new libsRef.current.maps3d.Polygon3DElement({
+        path: ringPath,
+        fillColor: isFocused ? "rgba(82,224,255,0.22)" : "rgba(82,224,255,0.12)",
+        strokeColor: isFocused ? "rgba(191,247,255,0.98)" : "rgba(113,212,240,0.76)",
+        strokeWidth: isFocused ? 2 : 1,
+        altitudeMode: "CLAMP_TO_GROUND",
+      });
+      appendOverlay("satCoverage", footprint);
+
+      const ringLine = new libsRef.current.maps3d.Polyline3DElement({
+        path: ringPath.map((point) => ({ lat: point.lat, lng: point.lng, altitude: 120 })),
+        strokeColor: isFocused ? "rgba(184,246,255,0.95)" : "rgba(124,224,247,0.62)",
+        strokeWidth: isFocused ? 2.2 : 1.2,
+        altitudeMode: "ABSOLUTE",
+        drawsOccludedSegments: true,
+      });
+      appendOverlay("satCoverage", ringLine);
+
+      if (showSatelliteCoverageBeamsRef.current && (isFocused || beamsDrawn < beamCap)) {
+        const downlink = new libsRef.current.maps3d.Polyline3DElement({
+          path: [satellitePoint, { lat: projected.lat, lng: projected.lng, altitude: 0 }],
+          strokeColor: isFocused ? "rgba(183,247,255,0.98)" : "rgba(128,226,246,0.72)",
+          strokeWidth: isFocused ? 2.6 : 1.8,
+          altitudeMode: "ABSOLUTE",
+          drawsOccludedSegments: true,
+        });
+        appendOverlay("satCoverage", downlink);
+        beamsDrawn += 1;
+
+        if (isFocused) {
+          const spokes = [0, 6, 12, 18]
+            .map((index) => ringPath[index])
+            .filter((point): point is GooglePosition => Boolean(point))
+            .map((point) => new libsRef.current.maps3d.Polyline3DElement({
+              path: [
+                satellitePoint,
+                { lat: point.lat, lng: point.lng, altitude: 0 },
+              ],
+              strokeColor: "rgba(167,239,255,0.82)",
+              strokeWidth: 1.9,
+              altitudeMode: "ABSOLUTE",
+              drawsOccludedSegments: true,
+            }));
+          for (const spoke of spokes) {
+            appendOverlay("satCoverage", spoke);
+          }
+        }
+      }
+      drawn += 1;
+    }
   }
 
   function createTelemetryMarker(obj: TelemetryObject, key: string) {
@@ -1706,6 +1888,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
       rebuildCameraLayer();
       rebuildCorrelationLayer();
       void rebuildTrafficFlowLayer();
+      rebuildSatelliteCoverageLayer();
       emitSelectionAnchor();
       emitSelectedTelemetry();
     };
@@ -1730,6 +1913,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
       clearOverlayGroup("camera");
       clearOverlayGroup("correlation");
       clearOverlayGroup("traffic");
+      clearOverlayGroup("satCoverage");
       trafficParticlesRef.current = [];
       trafficRoadsRef.current = [];
       trafficFetchAbortRef.current?.abort();
@@ -1745,6 +1929,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     trackedKeyRef.current = trackedKey;
     materializeVisibleTelemetry();
     refreshSelectedOrbit();
+    rebuildSatelliteCoverageLayer();
   }, [trackedKey]);
 
   useEffect(() => {
@@ -1754,6 +1939,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
       refreshMarkerAppearance(record);
     }
     refreshSelectedOrbit();
+    rebuildSatelliteCoverageLayer();
     emitSelectionAnchor();
     emitSelectedTelemetry();
   }, [selectedKey]);
@@ -1804,6 +1990,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     for (const record of telemetryMarkersRef.current.values()) {
       refreshMarkerAppearance(record);
     }
+    rebuildSatelliteCoverageLayer();
   }, [layerVisibility]);
 
   useEffect(() => {
@@ -1828,6 +2015,7 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     for (const record of telemetryMarkersRef.current.values()) {
       refreshMarkerAppearance(record);
     }
+    rebuildSatelliteCoverageLayer();
   }, [satelliteDensity]);
 
   useEffect(() => {
@@ -1874,6 +2062,32 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
     showSatelliteOrbitsRef.current = showSatelliteOrbits;
     refreshSelectedOrbit();
   }, [showSatelliteOrbits]);
+
+  useEffect(() => {
+    showSatelliteCoverageRef.current = showSatelliteCoverage;
+    rebuildSatelliteCoverageLayer();
+  }, [showSatelliteCoverage]);
+
+  useEffect(() => {
+    showSatelliteCoverageBeamsRef.current = showSatelliteCoverageBeams;
+    if (showSatelliteCoverageRef.current) {
+      rebuildSatelliteCoverageLayer();
+    }
+  }, [showSatelliteCoverageBeams]);
+
+  useEffect(() => {
+    satelliteCoverageDensityRef.current = clamp(satelliteCoverageDensity, 0.3, 2.2);
+    if (showSatelliteCoverageRef.current) {
+      rebuildSatelliteCoverageLayer();
+    }
+  }, [satelliteCoverageDensity]);
+
+  useEffect(() => {
+    satelliteCoverageScaleRef.current = clamp(satelliteCoverageScale, 0.5, 1.8);
+    if (showSatelliteCoverageRef.current) {
+      rebuildSatelliteCoverageLayer();
+    }
+  }, [satelliteCoverageScale]);
 
   useEffect(() => {
     showAirspaceRef.current = showAirspaceLayer;
@@ -1961,6 +2175,10 @@ export const GlobeView = forwardRef<GlobeHandle, GlobeProps>(function GlobeView(
           : SCENE_UPDATE_MS / 1000;
         lastSceneUpdateRef.current = now;
         updateTrafficFlow(deltaSeconds);
+        if (showSatelliteCoverageRef.current && now - lastCoverageRefreshRef.current >= SATELLITE_COVERAGE_REFRESH_MS) {
+          rebuildSatelliteCoverageLayer();
+          lastCoverageRefreshRef.current = now;
+        }
         if (trackedKeyRef.current && Date.now() >= cameraTransitionUntilRef.current) {
           const record = telemetryMarkersRef.current.get(trackedKeyRef.current);
           if (record) {

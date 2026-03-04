@@ -111,6 +111,7 @@ type AccordionState = {
 };
 
 type IntelAccordionState = {
+  context: boolean;
   parameters: boolean;
   density: boolean;
   alerts: boolean;
@@ -136,9 +137,11 @@ type FocusPreset = {
 type UiIconName =
   | "telemetry"
   | "overlays"
+  | "context"
   | "filters"
   | "density"
   | "fusion"
+  | "coverage"
   | "satellite"
   | "aircraft"
   | "ship"
@@ -176,6 +179,13 @@ function UiIcon({ name }: { name: UiIconName }) {
         <svg viewBox="0 0 24 24" className={cls} aria-hidden="true">
           <rect x="5" y="5" width="10" height="10" rx="2" {...common} />
           <rect x="9" y="9" width="10" height="10" rx="2" {...common} />
+        </svg>
+      );
+    case "context":
+      return (
+        <svg viewBox="0 0 24 24" className={cls} aria-hidden="true">
+          <circle cx="12" cy="12" r="8.2" {...common} />
+          <circle cx="12" cy="12" r="2.2" {...common} />
         </svg>
       );
     case "filters":
@@ -281,6 +291,14 @@ function UiIcon({ name }: { name: UiIconName }) {
         <svg viewBox="0 0 24 24" className={cls} aria-hidden="true">
           <ellipse cx="12" cy="12" rx="8" ry="4.8" {...common} />
           <circle cx="12" cy="12" r="1.6" {...common} />
+        </svg>
+      );
+    case "coverage":
+      return (
+        <svg viewBox="0 0 24 24" className={cls} aria-hidden="true">
+          <circle cx="12" cy="12" r="1.6" {...common} />
+          <circle cx="12" cy="12" r="4.8" {...common} />
+          <circle cx="12" cy="12" r="8.4" {...common} />
         </svg>
       );
     case "traffic":
@@ -469,6 +487,8 @@ export default function App() {
   const [showLabels, setShowLabels] = useState(false);
   const [showAircraftTracks, setShowAircraftTracks] = useState(true);
   const [showSatelliteOrbits, setShowSatelliteOrbits] = useState(true);
+  const [showSatelliteCoverage, setShowSatelliteCoverage] = useState(true);
+  const [showSatelliteCoverageBeams, setShowSatelliteCoverageBeams] = useState(true);
   const [showAirspaceLayer, setShowAirspaceLayer] = useState(false);
   const [showWeatherLayer, setShowWeatherLayer] = useState(false);
   const [showRfHeatmap, setShowRfHeatmap] = useState(false);
@@ -479,6 +499,8 @@ export default function App() {
   const [satelliteDensity, setSatelliteDensity] = useState(0.95);
   const [aircraftDensity, setAircraftDensity] = useState(0.9);
   const [shipDensity, setShipDensity] = useState(1);
+  const [satelliteCoverageDensity, setSatelliteCoverageDensity] = useState(1);
+  const [satelliteCoverageScale, setSatelliteCoverageScale] = useState(1);
   const [trafficDensity, setTrafficDensity] = useState(1.3);
   const [mapStyle] = useState<MapStyle>("google_3d");
   const [sensorStyle, setSensorStyle] = useState<SensorStyle>("crt");
@@ -489,6 +511,7 @@ export default function App() {
     display: false,
   });
   const [intelAccordions, setIntelAccordions] = useState<IntelAccordionState>({
+    context: true,
     parameters: true,
     density: true,
     alerts: false,
@@ -1068,6 +1091,8 @@ export default function App() {
   const satelliteDensityPct = Math.round(satelliteDensity * 100);
   const aircraftDensityPct = Math.round(aircraftDensity * 100);
   const shipDensityPct = Math.round(shipDensity * 100);
+  const satelliteCoverageDensityPct = Math.round(satelliteCoverageDensity * 100);
+  const satelliteCoveragePct = Math.round(satelliteCoverageScale * 100);
   const trafficDensityPct = Math.round(trafficDensity * 100);
   const selectedHudLabel = selectedSummary?.displayName
     ?? selectedDisasterSummary?.title
@@ -1433,6 +1458,8 @@ export default function App() {
               showLabels={showLabels}
               showAircraftTracks={showAircraftTracks}
               showSatelliteOrbits={showSatelliteOrbits}
+              showSatelliteCoverage={showSatelliteCoverage}
+              showSatelliteCoverageBeams={showSatelliteCoverageBeams}
               showAirspaceLayer={showAirspaceLayer}
               showWeatherLayer={showWeatherLayer}
               showRfHeatmap={showRfHeatmap}
@@ -1443,6 +1470,8 @@ export default function App() {
               satelliteDensity={satelliteDensity}
               aircraftDensity={aircraftDensity}
               shipDensity={shipDensity}
+              satelliteCoverageDensity={satelliteCoverageDensity}
+              satelliteCoverageScale={satelliteCoverageScale}
               trafficDensity={trafficDensity}
               disasterEvents={disasterEvents}
               gnssSnapshot={gnssSnapshot}
@@ -1965,10 +1994,58 @@ export default function App() {
       </aside>
 
       <aside className="intel-panel reveal-delay-2">
-        <h2>Parameters</h2>
+        <h2>Context</h2>
         <div className="panel-summary-row">
+          <span>{selectedHudLabel}</span>
           <span>{trackedKey ? "tracking live" : "free camera"}</span>
-          <span>{correlationAlerts.length} alerts · {fusionCases.length} fusion</span>
+        </div>
+        <div className="context-snapshot">
+          <div className="context-snapshot-row">
+            <span>Coverage</span>
+            <strong>{showSatelliteCoverage ? "ON" : "OFF"}</strong>
+          </div>
+          <div className="context-snapshot-row">
+            <span>Beams</span>
+            <strong>{showSatelliteCoverageBeams ? "ON" : "OFF"}</strong>
+          </div>
+          <div className="context-snapshot-row">
+            <span>Alerts/Fusion</span>
+            <strong>{correlationAlerts.length}/{fusionCases.length}</strong>
+          </div>
+        </div>
+
+        <div className={`accordion ${intelAccordions.context ? "open" : ""}`}>
+          <button type="button" className="accordion-head" onClick={() => toggleIntelAccordion("context")}>
+            <span className="accordion-title"><span className="icon-badge"><UiIcon name="context" /></span>Context</span>
+            <small>{intelAccordions.context ? "collapse" : `${totalObjects} objects`}</small>
+          </button>
+          {intelAccordions.context && (
+            <div className="accordion-body density-grid">
+              <div className="density-control">
+                <div className="density-control-head">
+                  <span>Target</span>
+                  <strong>{selectedHudLabel}</strong>
+                </div>
+                <small>map {formatStyleLabel(mapStyle)} · {trackedKey ? "tracking" : "static focus"}</small>
+              </div>
+              <div className="density-control">
+                <div className="density-control-head">
+                  <span>Telemetry</span>
+                  <strong>{activeTelemetryLayers}/3 ON</strong>
+                </div>
+                <small>
+                  sat {counts.satellite} · air {counts.aircraft} · sea {counts.ship}
+                </small>
+              </div>
+              <div className="density-control">
+                <div className="density-control-head">
+                  <span>Intel</span>
+                  <strong>{correlationAlerts.length} / {fusionCases.length}</strong>
+                </div>
+                <small>alerts / fusion cases active</small>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={`accordion ${intelAccordions.parameters ? "open" : ""}`}>
@@ -2026,6 +2103,24 @@ export default function App() {
                 <span className="layer-main"><span className="layer-icon"><UiIcon name="orbits" /></span><span>Satellite Orbits</span></span>
                 <span>{showSatelliteOrbits ? "on" : "off"}</span>
                 <small>predicted orbital path</small>
+              </button>
+              <button
+                className={`layer-button ${showSatelliteCoverage ? "enabled" : "disabled"}`}
+                onClick={() => setShowSatelliteCoverage((value) => !value)}
+                type="button"
+              >
+                <span className="layer-main"><span className="layer-icon"><UiIcon name="coverage" /></span><span>Satellite Coverage</span></span>
+                <span>{showSatelliteCoverage ? "on" : "off"}</span>
+                <small>ground footprint from active satellites</small>
+              </button>
+              <button
+                className={`layer-button ${showSatelliteCoverageBeams ? "enabled" : "disabled"}`}
+                onClick={() => setShowSatelliteCoverageBeams((value) => !value)}
+                type="button"
+              >
+                <span className="layer-main"><span className="layer-icon"><UiIcon name="coverage" /></span><span>Coverage Beams</span></span>
+                <span>{showSatelliteCoverageBeams ? "on" : "off"}</span>
+                <small>satellite-to-ground cone lines</small>
               </button>
               <button
                 className={`layer-button ${showTrafficLens ? "enabled" : "disabled"}`}
@@ -2109,6 +2204,42 @@ export default function App() {
                   }}
                 />
                 <small>{Math.round(counts.ship * shipDensity)} est visible</small>
+              </div>
+              <div className="density-control">
+                <div className="density-control-head">
+                  <span>Sat Coverage Density</span>
+                  <strong>{satelliteCoverageDensityPct}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={30}
+                  max={220}
+                  step={10}
+                  value={satelliteCoverageDensityPct}
+                  onChange={(event) => {
+                    const next = clamp(Number(event.currentTarget.value) / 100, 0.3, 2.2);
+                    setSatelliteCoverageDensity(next);
+                  }}
+                />
+                <small>{showSatelliteCoverage ? "camera-focused footprint count" : "enable satellite coverage to apply"}</small>
+              </div>
+              <div className="density-control">
+                <div className="density-control-head">
+                  <span>Sat Coverage Scale</span>
+                  <strong>{satelliteCoveragePct}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={180}
+                  step={10}
+                  value={satelliteCoveragePct}
+                  onChange={(event) => {
+                    const next = clamp(Number(event.currentTarget.value) / 100, 0.5, 1.8);
+                    setSatelliteCoverageScale(next);
+                  }}
+                />
+                <small>{showSatelliteCoverage ? "footprint radius multiplier" : "enable satellite coverage to apply"}</small>
               </div>
               <div className="density-control">
                 <div className="density-control-head">
