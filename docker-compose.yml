@@ -1,0 +1,168 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/python.Dockerfile
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_TELEMETRY_CHANNEL=telemetry
+      - REDIS_STATUS_CHANNEL=layer_status
+      - CORS_ALLOW_ORIGINS=http://localhost:3000
+      - LAYER_STALE_SECONDS=30
+      - DISASTER_REFRESH_SECONDS=300
+      - DISASTER_HTTP_TIMEOUT_SECONDS=15
+      - CAMERA_CSV_PATH=/app/TrafficWebCameras.csv
+      - CAMERA_RESOLVE_IFRAME_LINKS=true
+      - CAMERA_IFRAME_RESOLVE_TIMEOUT_SECONDS=8
+      - CORRELATION_REFRESH_SECONDS=5
+      - CORRELATION_MAX_ALERTS=36
+      - CORRELATION_MAX_MILITARY=260
+      - CORRELATION_MAX_SHIPS=1800
+      - CORRELATION_MAX_DISTANCE_KM=130
+      - CORRELATION_HIGH_DISTANCE_KM=45
+      - CORRELATION_MED_DISTANCE_KM=80
+      - CORRELATION_STALE_SECONDS=120
+      - CORRELATION_PREFILTER_DEGREES=3.5
+      - FUSION_REFRESH_SECONDS=5
+      - FUSION_MAX_CASES=24
+      - FUSION_DISASTER_MAX_DISTANCE_KM=450
+      - FUSION_SATELLITE_MAX_DISTANCE_KM=1200
+      - FUSION_SATELLITE_LIMIT_PER_CASE=3
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  satellite-service:
+    build:
+      context: .
+      dockerfile: infra/python.Dockerfile
+    command: ["python", "-m", "ingestors.satellites.main"]
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_TELEMETRY_CHANNEL=telemetry
+      - REDIS_STATUS_CHANNEL=layer_status
+      - TLE_URL=https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle
+      - SATELLITE_LIMIT=1200
+      - SATELLITE_UPDATE_SECONDS=5
+      - TLE_REFRESH_SECONDS=1800
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  aircraft-service:
+    build:
+      context: .
+      dockerfile: infra/python.Dockerfile
+    command: ["python", "-m", "ingestors.aircraft.main"]
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_TELEMETRY_CHANNEL=telemetry
+      - REDIS_STATUS_CHANNEL=layer_status
+      - AIRCRAFT_PROVIDER=airplanes_live
+      - AIRPLANES_LIVE_BASE_URL=https://api.airplanes.live/v2
+      - AIRPLANES_LIVE_ENDPOINT=/mil
+      - ADSB_LOL_ENABLE=true
+      - ADSB_LOL_BASE_URL=https://api.adsb.lol/v2
+      - ADSB_LOL_POINT_GRID=40.71,-74.00,250;34.05,-118.25,250;51.50,-0.12,250;48.85,2.35,250;35.68,139.76,250;1.35,103.82,250;25.20,55.27,250;-33.86,151.21,250;19.43,-99.13,250;28.61,77.21,250
+      - ADSB_LOL_POINTS_PER_POLL=3
+      - OPENSKY_URL=https://opensky-network.org/api/states/all
+      - AIRCRAFT_LIMIT=1500
+      - AIRCRAFT_UPDATE_SECONDS=12
+      - AIRCRAFT_MOCK_COUNT=250
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  maritime-service:
+    build:
+      context: .
+      dockerfile: infra/python.Dockerfile
+    command: ["python", "-m", "ingestors.maritime.main"]
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_TELEMETRY_CHANNEL=telemetry
+      - REDIS_STATUS_CHANNEL=layer_status
+      - MARITIME_PROVIDER=auto
+      - MARITIME_SOURCE_URL=
+      - AISSTREAM_API_KEY=
+      - AISSTREAM_URL=wss://stream.aisstream.io/v0/stream
+      - AISSTREAM_BOUNDS=28,-20,62,40;10,40,35,66;1,95,36,135;24,-82,48,-66
+      - AISSTREAM_FILTER_MESSAGE_TYPES=PositionReport,StandardClassBPositionReport,ExtendedClassBPositionReport
+      - AISSTREAM_CAPTURE_SECONDS=8
+      - AISSTREAM_MAX_MESSAGES=5000
+      - MARITIME_HTTP_TIMEOUT_SECONDS=20
+      - MARITIME_ENABLE_MOCK_FALLBACK=false
+      - MARITIME_ASSUME_SPEED_KNOTS=true
+      - MARITIME_LIMIT=1200
+      - MARITIME_UPDATE_SECONDS=15
+      - MARITIME_MOCK_COUNT=350
+      - MYSHIPTRACKING_API_KEY=
+      - MYSHIPTRACKING_BASE_URL=https://api.myshiptracking.com/api/v2
+      - MYSHIPTRACKING_ZONES=-95,-65,22,48;-12,25,35,62;31,66,10,31;95,135,1,36;115,155,-40,-12;-82,-35,-42,10
+      - MYSHIPTRACKING_ZONES_PER_POLL=2
+      - VTEXPLORER_USERKEY=
+      - VTEXPLORER_URL=https://api.vtexplorer.com/livedata
+      - VTEXPLORER_QUERY=
+      - VESSELFINDER_USERKEY=
+      - VESSELFINDER_URL=https://api.vesselfinder.com/livedata
+      - VESSELFINDER_QUERY=
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8080
+      - VITE_WS_URL=ws://localhost:8080/stream
+      - VITE_GOOGLE_MAPS_API_KEY=${VITE_GOOGLE_MAPS_API_KEY:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["storage"]
+    environment:
+      - POSTGRES_USER=skymesh
+      - POSTGRES_PASSWORD=skymesh
+      - POSTGRES_DB=skymesh
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skymesh -d skymesh"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:

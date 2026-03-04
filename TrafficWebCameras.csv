@@ -1,0 +1,51 @@
+Camera,Camera Name,Status,Link,Camera Type,Camera Area,EASTING,NORTHING,LAT,LONG
+Site 1,Framwellgate Peth,Live,https://www.durham.gov.uk/article/6134,Traffic,Durham,426696,543361,54.784342,-1.584852
+Site 2,Milburngate Roundabout,Live,https://www.durham.gov.uk/article/6135,Traffic,Durham,427156,542663,54.778044,-1.577764
+Site 3,A690 approaching Gilesgate Rbt (footbridge),Live,https://www.durham.gov.uk/article/6136,Traffic,Durham,428292,542913,54.780228,-1.560077
+Site 5,New Elvet,Live,https://www.durham.gov.uk/article/6138,Traffic,Durham,427620,542322,54.774954,-1.570582
+Site 6,Sutton Street,Live,https://www.durham.gov.uk/article/6139,Traffic,Durham,426808,542545,54.777003,-1.583186
+Site 7,Gilesgate,Live,https://www.durham.gov.uk/article/6140,Traffic,Durham,428695,542787,54.779073,-1.553823
+Site 8,A690 Carrville,Live,https://www.durham.gov.uk/article/6141,Traffic,Durham,430185,544437,54.793815,-1.530485
+Site 9,Prince Bishops,Live,https://www.durham.gov.uk/article/6142,Traffic,Durham,427498,542557,54.777073,-1.572457
+Site 1a,A167 Neville's Cross,Live,https://www.durham.gov.uk/article/6255,Traffic,Durham,426199,541862,54.770896,-1.592716
+Site 2a,A167 Neville's Cross,Live,https://www.durham.gov.uk/article/6256,Traffic,Durham,426026,542309,54.774923,-1.595365
+Site 3a,Dryburn Park,Live,https://www.durham.gov.uk/article/6257,Traffic,Durham,426066,544001,54.790127,-1.594591
+Site 4a,"A167 Sniperley Roundabout, South View",Live,https://www.durham.gov.uk/article/6258,Traffic,Durham,425990,544275,54.792594,-1.595749
+Site 5a,A691 Lanchester Road,Live,https://www.durham.gov.uk/article/6259,Traffic,Durham,425726.32,544109.58,54.791121,-1.599865
+Site 6a,"A167 Sniperley Roundabout, North View",Live,https://www.durham.gov.uk/article/6260,Traffic,Durham,425994,543657,54.787039,-1.595742
+Site 10,A690 Leazes Road / Gilesgate Roundabout,Live,https://www.durham.gov.uk/article/6829,Traffic,Durham,428028,542680,54.778149,-1.564205
+Site 11,"A690 Carrville, Belmont Park and Ride",Live,https://www.durham.gov.uk/article/6830,Traffic,Durham,430884.47,544610.83,54.795334,-1.519586
+Site 12,A177 South Road P&R,Live,https://www.durham.gov.uk/article/6831,Traffic,Durham,427064.5,540811.41,54.761408,-1.579359
+Site 22,Croxdale Roundabout,Live,https://www.durham.gov.uk/article/21802,Traffic,Durham,426771.77,537025,54.727394,-1.584258
+Site 23,Lowes Barn Bank / A690 Junction,Live,https://www.durham.gov.uk/article/21803,Traffic,Durham,425890,541485,54.767524,-1.597553
+Site 24,Stonebridge Inn Roundabout,Live,https://www.durham.gov.uk/article/21804,Traffic,Durham,425838,541419,54.766934,-1.598367
+Site 25,A690 / Front Street Junction,Live,https://www.durham.gov.uk/article/21805,Traffic,Durham,425366.59,540710.12,54.760587,-1.605757
+Site 26,Central Avenue / A690,Live,https://www.durham.gov.uk/article/21806,Traffic,Durham,424222.7825,539378.5081,54.748676,-1.623644
+Site 27,Darlington Road / Duke of Wellington,Live,https://www.durham.gov.uk/article/21807,Traffic,Durham,426338.85,541421.28,54.766928,-1.590582
+Site 28,A177 Shincliffe,Live,https://www.durham.gov.uk/article/23815/A177-Shincliffe,Traffic,Durham,428832.6,540985.87,54.762878,-1.551863
+Site 29,A177 Houghall,Live,https://www.durham.gov.uk/article/23814/A177-Houghall,Traffic,Durham,428359.0818,541376.5237,54.766416,-1.559184
+Site 30,A177 Stockton Road,Live,https://www.durham.gov.uk/article/23816/A177-Stockton-Road,Traffic,Durham,427785.95,541628.87,54.768716,-1.568069
+Site 31,A177 South Road,Live,https://www.durham.gov.uk/article/23817/A177-South-Road-Church-Street-,Traffic,Durham,427419.09,541401.98,54.766697,-1.573793
+Site 32,A167 Cock O the North,Live,https://www.durham.gov.uk/article/23818/A167-Cock-o-The-North-roundabout,Traffic,Durham,426455.61,539870.35,54.752983,-1.588908
+Site 33,Potters Bank,Live,https://www.durham.gov.uk/article/23826/Potters-Bank,Traffic,Durham,426473.96,541389,54.766631,-1.588485
+Site 34,Quarryheads Lane Rbt,Live,https://www.durham.gov.uk/article/23819/Quarryheads-Lane-Roundabout,Traffic,Durham,427170.5,541591.81,54.768416,-1.577639
+Site 35,A690 Crossgate Peth,Live,https://www.durham.gov.uk/article/23827/A690-Crossgate-Peth,Traffic,Durham,426797.92,542274.97,54.774576,-1.583367
+Site 36,A691 Southfield Way,Live,https://www.durham.gov.uk/article/23822/A691-Southfield-Way,Traffic,Durham,426281.53,543599.53,54.786508,-1.591276
+Site 37,A167 Sniperley Rbt,Live,https://www.durham.gov.uk/article/23825/A167-Sniperley-Roundabout,Traffic,Durham,426002.75,543946.3,54.789639,-1.59558
+Site 39,"Finchale Road, Framwellgate Moor",Live,https://www.durham.gov.uk/article/23829/Finchale-Road-Framwellgate-Moor-west-,Traffic,Durham,426468.31,544280.69,54.79262,-1.588309
+Site 40,B6532 Aykley Heads Rbt,Live,https://www.durham.gov.uk/article/23830/B6532-Aykley-Heads-roundabout,Traffic,Durham,426405.31,543902.38,54.789223,-1.589323
+Site 41,A691 Framwellgate Peth,Live,https://www.durham.gov.uk/article/23824/A691-Framwellgate-Peth,Traffic,Durham,427127.45,542905.09,54.780222,-1.578185
+Site 42,A181 Gilesgate Bank,Live,https://www.durham.gov.uk/article/23823/A181-Gilesgate-Bank,Traffic,Durham,428150.82,542707.12,54.778386,-1.562292
+Site 43,A690 Westbound off slip,Live,https://www.durham.gov.uk/article/23831/A690-Carville-Link-westbound-slip-road,Traffic,Durham,429233.62,543815.15,54.788282,-1.545345
+Site 44,Broomside Lane,Live,https://www.durham.gov.uk/article/23821/Broomside-Lane,Traffic,Durham,429947.76,543489.18,54.785311,-1.534273
+Site 45,A181 Sherburn Road,Live,https://www.durham.gov.uk/article/23820/A181-Sherburn-Road,Traffic,Durham,429954.63,542289.27,54.774526,-1.53429
+BA1,High Bondgate,Live,https://www.durham.gov.uk/article/7856/High-Bondgate,Traffic,Bishop Auckland,420850.75,530032.74,54.664832,-1.676704
+BA6,Kingsway,Live,https://www.durham.gov.uk/article/7861/Kingsway,Traffic,Bishop Auckland,421114.17,529625.82,54.661163,-1.672649
+BA3,Bus Station,Live,https://www.durham.gov.uk/article/7858/Bus-Station,Traffic,Bishop Auckland,420781.12,529960.81,54.664188,-1.677789
+BA2,Newton Cap,Live,https://www.durham.gov.uk/article/7857/Newton-Cap-North-Approach,Traffic,Bishop Auckland,420749.14,529972.72,54.664296,-1.678284
+Site 46,A167 Darlington Road,Live,https://www.durham.gov.uk/article/24331/A167-Darlington-Road-Duke-of-Wellington-south-,Traffic,Durham,426339.59,541344.35,54.766237,-1.590577
+BA5,"Prince's Street, West Approach",Live,https://www.durham.gov.uk/article/7860/Princes-s-Street-West-Approach,Traffic,Bishop Auckland,421054.65,529654.85,54.661427,-1.67357
+BA8,Durham Road,Live,https://www.durham.gov.uk/article/7863,Traffic,Bishop Auckland,421268.75,530061.06,54.665069,-1.670221
+Site 38,"Finchale Road, Framwellgate Moor",Live,https://www.durham.gov.uk/article/23828,Traffic,Durham,426666.31,544356.81,54.793293,-1.585222
+Site 47,White Church Pub / Quarryheads Lane,Live,https://www.durham.gov.uk/article/25521/White-Church-pub-Quarryheads-Lane,Traffic,Durham,427442.81,541606.82,54.768537,-1.573405
+BA7,South Church Road,Live,https://www.durham.gov.uk/article/7862,Traffic,Bishop Auckland,421136.4,529639.87,54.661289,-1.672303
